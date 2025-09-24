@@ -21,7 +21,9 @@ services:
       - DB_USERNAME=exam
       - DB_NAME=exam
       - DB_PASSWORD=exam
-      - DOMAINNAME=nour.eastus.cloudapp.azure.com
+      - DOMAINNAME=training.gbsdatacenters.ma,10.0.60.211
+    volumes:
+      - ./docker-config/custom.js.template:/var/www/html/custom.js.template:ro
     depends_on:
       - mariadb
 

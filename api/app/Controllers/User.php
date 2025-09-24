@@ -539,6 +539,14 @@ class User extends BaseController
 		$userData=array();
 		$query = $db2->query("select * from sq_setting order by order_by asc ");
 		$setting=$query->getResultArray();
+		// Avoid leaking sensitive settings like SMTP password back to the client UI
+		foreach ($setting as &$row) {
+			if ($row['setting_name'] === 'smtp_password') {
+				$row['has_value'] = $row['setting_value'] !== '';
+				$row['setting_value'] = '';
+			}
+		}
+		unset($row);
 		 
 		
 		 	$json_arr['status']="success"; 	$json_arr['data']=$setting;
@@ -564,8 +572,12 @@ class User extends BaseController
 			$fData=$this->makeRequiredArrayFormat($fData);
 		}
 		foreach($fData as $k => $val){
-			$sql=" update sq_setting set setting_value='$val' where setting_name='$k' ";
-			$query = $db1->query($sql);
+			if($k === 'smtp_password' && trim($val) === ''){
+				// Keep the existing SMTP password when the field is left blank
+				continue;
+			}
+			$sql=" update sq_setting set setting_value=? where setting_name=? ";
+			$query = $db1->query($sql, [$val, $k]);
 		}
 		$json_arr['status']="success"; 	$json_arr['message']="Settings updated";
 		 

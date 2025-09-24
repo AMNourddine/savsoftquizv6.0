@@ -20,7 +20,9 @@ services:
       - DB_USERNAME=exam
       - DB_NAME=exam
       - DB_PASSWORD=exam
-      - DOMAINNAME=192.168.11.108
+      - DOMAINNAME=training.gbsdatacenters.ma,192.168.11.108
+    volumes:
+      - ../docker-config/custom.js.template:/var/www/html/custom.js.template:ro
     depends_on:
       - mariadb
 

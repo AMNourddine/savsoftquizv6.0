@@ -1,5 +1,54 @@
-var api_base_url="https://nour.eastus.cloudapp.azure.com/api/public/";
-var api_site_url="https://nour.eastus.cloudapp.azure.com/api/public/index.php/";
+var api_base_url;
+var api_site_url;
+(function(){
+var configuredDomain=("auto").trim();
+function stripTrailingSlashes(str){
+  return str ? str.replace(/\/+$/,'') : str;
+}
+function normaliseOrigin(raw, protocolHint){
+  if(!raw){ return null; }
+  var trimmed=raw.trim();
+  if(!trimmed){ return null; }
+  if(trimmed.toLowerCase()==='auto'){ return null; }
+  if(/^https?:\/\//i.test(trimmed)){ return stripTrailingSlashes(trimmed); }
+  var protocol=(protocolHint||window.location.protocol||'http:');
+  protocol=protocol.slice(0,-1);
+  return protocol+'://'+trimmed.replace(/\/+$/,'');
+}
+var currentOrigin=stripTrailingSlashes(window.location.origin||'');
+var resolvedOrigin=currentOrigin;
+if(configuredDomain){
+  var protocolHint=currentOrigin ? currentOrigin.split(':')[0]+':' : 'http:';
+  var candidates=configuredDomain.split(',');
+  var host=(window.location.hostname||'').toLowerCase();
+  var fallback=null;
+  for(var i=0;i<candidates.length;i++){
+    var candidate=candidates[i].trim();
+    if(!candidate){ continue; }
+    var candidateOrigin=normaliseOrigin(candidate, protocolHint);
+    if(!candidateOrigin){ continue; }
+    var candidateHost=candidateOrigin.replace(/^https?:\/\//i,'').split('/')[0].toLowerCase();
+    if(host && candidateHost===host){
+      resolvedOrigin=currentOrigin || candidateOrigin;
+      fallback=currentOrigin ? null : candidateOrigin;
+      break;
+    }
+    if(!fallback){ fallback=candidateOrigin; }
+  }
+  if(!resolvedOrigin || !currentOrigin){
+    resolvedOrigin=resolvedOrigin || fallback;
+  }
+  if(!resolvedOrigin && fallback){
+    resolvedOrigin=fallback;
+  }
+}
+if(!resolvedOrigin){
+  var hostFallback=(window.location.hostname||'localhost');
+  resolvedOrigin='http://'+hostFallback;
+}
+api_base_url=resolvedOrigin + '/api/public/';
+api_site_url=resolvedOrigin + '/api/public/index.php/';
+})();
 
 // 0 for disabled 1 for enabled
 var debug_mode=0;
@@ -2246,13 +2295,24 @@ function sq_setting(){
 		const result=JSON.parse(data);
 		if(result.status=="success"){
 			$(result.data).each(function(index,value){
-			 
-			var d="<div class='form-group'><label>SETTING_LABEL</label><input type='text' class='form-control' name='SETTING_NAME'  value='SETTING_VALUE'></div>";
-			d=d.replace('SETTING_LABEL',value.label_name);
-			d=d.replace('SETTING_NAME',value.setting_name);
-			d=d.replace('SETTING_VALUE',value.setting_value);
-			$('#settingRow').append(d);
-			
+				var isPasswordField = value.setting_name === 'smtp_password';
+				var $group = $("<div>").addClass('form-group');
+				$group.append($('<label>').text(value.label_name));
+				var $input = $('<input>').addClass('form-control');
+				$input.attr('type', isPasswordField ? 'password' : 'text');
+				$input.attr('name', value.setting_name);
+				if(isPasswordField){
+					$input.val('');
+					$input.attr('placeholder','Leave blank to keep current password');
+					$input.attr('autocomplete','new-password');
+				}else{
+					$input.val(value.setting_value);
+				}
+				$group.append($input);
+				if(isPasswordField){
+					$group.append($('<small>').addClass('form-text text-muted').text('Leave blank to keep current password.'));
+				}
+				$('#settingRow').append($group);
 			});
 		}
 	});
@@ -2265,7 +2325,11 @@ function sq_setting(){
 
 function updateSetting(){
 	
-	var fData=JSON.stringify($('#formSetting').serializeArray()); 
+	var formArray=$('#formSetting').serializeArray().filter(function(item){
+		var value=(item.value || '').trim();
+		return !(item.name==='smtp_password' && value==='');
+	});
+	var fData=JSON.stringify(formArray); 
 	$('.spinner-border').show();
 	const arg={user_token:localStorage.getItem('user_token'),fData:fData};
 	$.post(api_site_url+"user/updateSetting",arg,function(data){
